@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聯想傳炸彈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: manipulation; /* 防止雙擊縮放 */
+        }
+        .shake {
+            animation: shake 1.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+            transform: translate3d(0, 0, 0);
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-10px, 0, 0); }
+            40%, 60% { transform: translate3d(10px, 0, 0); }
+        }
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .no-select {
+            -webkit-user-select: none; /* Safari */
+            -ms-user-select: none; /* IE 10+ */
+            user-select: none; /* Standard syntax */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen no-select">
+
+    <div id="game-container" class="w-full max-w-md mx-auto p-4 text-center">
+
+        <!-- 設定畫面 -->
+        <div id="setup-screen">
+            <h1 class="text-4xl font-bold mb-2 text-yellow-300">聯想傳炸彈</h1>
+            <p class="text-gray-400 mb-8">設定主題和時間，然後開始挑戰！</p>
+            
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg">
+                <div class="mb-6">
+                    <label for="topic" class="block text-lg font-medium mb-2 text-left">聯想主題</label>
+                    <input type="text" id="topic" class="w-full bg-gray-700 border-2 border-gray-600 rounded-lg px-4 py-3 text-white text-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent" placeholder="例如：三個字的成語">
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-lg font-medium mb-2 text-left">爆炸時間範圍 (秒)</label>
+                    <div class="flex items-center justify-between space-x-4">
+                        <input type="number" id="min-seconds" value="15" class="w-full bg-gray-700 border-2 border-gray-600 rounded-lg px-4 py-3 text-white text-lg text-center focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent" min="1">
+                        <span class="text-gray-400 text-2xl font-bold">-</span>
+                        <input type="number" id="max-seconds" value="60" class="w-full bg-gray-700 border-2 border-gray-600 rounded-lg px-4 py-3 text-white text-lg text-center focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent" min="1">
+                    </div>
+                </div>
+
+                <button id="start-button" class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold text-xl py-4 rounded-lg shadow-md transition-transform transform hover:scale-105 duration-300">
+                    開始遊戲
+                </button>
+            </div>
+        </div>
+
+        <!-- 遊戲畫面 -->
+        <div id="game-screen" class="hidden">
+            <div class="mb-6">
+                <p class="text-gray-400 text-lg">目前主題</p>
+                <h2 id="current-topic" class="text-3xl font-bold text-yellow-300 break-words"></h2>
+            </div>
+            
+            <div id="bomb-icon" class="my-8">
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-48 h-48 text-gray-300 mx-auto">
+                    <path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071 1.052A9.75 9.75 0 0118 12.75a.75.75 0 001.5 0 11.25 11.25 0 00-6.537-10.464zM14.663 5.332a.75.75 0 00-1.06-1.061 6.75 6.75 0 00-4.253 9.033.75.75 0 001.233.682 5.25 5.25 0 013.08-7.654z" clip-rule="evenodd" />
+                    <path d="M12 2.25a.75.75 0 01.75.75v2.546a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75z" />
+                    <path d="M12 12.75a5.25 5.25 0 100 10.5 5.25 5.25 0 000-10.5zm0 8.25a3 3 0 100-6 3 3 0 000 6z" />
+                </svg>
+            </div>
+
+            <p class="text-gray-500 text-lg mb-4">炸彈啟動中... 保持專注！</p>
+        </div>
+
+        <!-- 爆炸畫面 -->
+        <div id="explosion-screen" class="hidden fixed inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center z-50">
+            <h1 id="boom-text" class="text-9xl font-black text-red-600 animate-pulse">BOOM!</h1>
+            <p class="text-2xl mt-4 text-yellow-300">炸彈在你手上爆炸了！</p>
+            <button id="play-again-button" class="mt-12 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold text-xl py-4 px-8 rounded-lg shadow-md transition-transform transform hover:scale-105 duration-300">
+                再玩一次
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM 元素
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const explosionScreen = document.getElementById('explosion-screen');
+        
+        const topicInput = document.getElementById('topic');
+        const minSecondsInput = document.getElementById('min-seconds');
+        const maxSecondsInput = document.getElementById('max-seconds');
+        
+        const startButton = document.getElementById('start-button');
+        const playAgainButton = document.getElementById('play-again-button');
+        
+        const currentTopic = document.getElementById('current-topic');
+        const bombIcon = document.getElementById('bomb-icon');
+        const gameContainer = document.getElementById('game-container');
+        const boomText = document.getElementById('boom-text');
+
+        // 遊戲狀態變數
+        let bombTimer = null;
+        let isAudioReady = false;
+
+        // 初始化音效合成器
+        // 節拍器音效
+        const tickSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.01,
+            octaves: 10,
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4, attackCurve: "exponential" }
+        }).toDestination();
+
+        // 節拍器循環
+        const tickLoop = new Tone.Loop(time => {
+            tickSynth.triggerAttackRelease("C4", "8n", time);
+        }, "4n").start(0);
+
+        // 啟動音訊上下文
+        async function initializeAudio() {
+            if (!isAudioReady) {
+                await Tone.start();
+                isAudioReady = true;
+                console.log('音訊已準備就緒');
+            }
+        }
+        
+        // 核彈級爆炸音效函式
+        function playNukeExplosionSound() {
+            if (!isAudioReady) return;
+            
+            const now = Tone.now();
+            const instruments = [];
+
+            // 1. 低頻警告聲 (引爆前)
+            const warningRumble = new Tone.FatOscillator("C1", "sawtooth", 40).toDestination();
+            warningRumble.volume.value = -12;
+            warningRumble.start(now);
+            warningRumble.stop(now + 0.5);
+            instruments.push(warningRumble);
+
+            // 2. 核心大爆炸 (失真的低音)
+            const distortion = new Tone.Distortion(0.9).toDestination();
+            const coreBoom = new Tone.MembraneSynth({
+                pitchDecay: 0.1, octaves: 12,
+                envelope: { attack: 0.001, decay: 0.8, sustain: 0.1, release: 2 }
+            }).connect(distortion);
+            coreBoom.triggerAttackRelease('B0', '2s', now + 0.1);
+            instruments.push(coreBoom, distortion);
+
+            // 3. 衝擊波 (掃頻濾波的噪音)
+            const shockwaveFilter = new Tone.AutoFilter("1n").toDestination().start();
+            shockwaveFilter.baseFrequency = 200;
+            shockwaveFilter.octaves = 5;
+            const shockwave = new Tone.NoiseSynth({
+                noise: { type: 'white' },
+                envelope: { attack: 0.1, decay: 1.5, sustain: 0.5, release: 2 }
+            }).connect(shockwaveFilter);
+            shockwave.triggerAttackRelease('3s', now + 0.15);
+            instruments.push(shockwave, shockwaveFilter);
+
+            // 4. 輻射塵埃 (高頻嘶嘶聲)
+            const falloutNoise = new Tone.NoiseSynth({
+                noise: { type: 'pink' },
+                envelope: { attack: 0.5, decay: 2, sustain: 1, release: 4 }
+            }).toDestination();
+            falloutNoise.volume.value = -20;
+            falloutNoise.triggerAttackRelease('6s', now + 0.5);
+            instruments.push(falloutNoise);
+
+            // 播放後在適當時間釋放資源
+            setTimeout(() => {
+                instruments.forEach(inst => inst.dispose());
+            }, 7000);
+        }
+
+        // 爆炸函式
+        function explode() {
+            console.log("BOOM!");
+            Tone.Transport.stop(); // 停止節拍器
+            playNukeExplosionSound(); // 播放新的核爆音效
+            
+            // 顯示爆炸畫面並增加震動效果
+            gameScreen.classList.add('hidden');
+            explosionScreen.classList.remove('hidden');
+            gameContainer.classList.add('shake');
+            boomText.classList.add('shake');
+            
+            // 清除計時器
+            clearTimeout(bombTimer);
+            bombTimer = null;
+            bombIcon.classList.remove('pulse');
+        }
+
+        // 開始遊戲
+        function startGame() {
+            const topic = topicInput.value.trim();
+            if (!topic) {
+                const msgBox = document.createElement('div');
+                msgBox.style.position = 'fixed'; msgBox.style.top = '20px';
+                msgBox.style.left = '50%'; msgBox.style.transform = 'translateX(-50%)';
+                msgBox.style.backgroundColor = '#f87171'; msgBox.style.color = 'white';
+                msgBox.style.padding = '12px 24px'; msgBox.style.borderRadius = '8px';
+                msgBox.style.zIndex = '100'; msgBox.textContent = '請先設定一個聯想主題！';
+                document.body.appendChild(msgBox);
+                setTimeout(() => msgBox.remove(), 2000);
+                return;
+            }
+
+            const min = parseInt(minSecondsInput.value, 10);
+            const max = parseInt(maxSecondsInput.value, 10);
+
+            if (isNaN(min) || isNaN(max) || min <= 0 || max <= 0 || min > max) {
+                alert('請設定有效的時間範圍！');
+                return;
+            }
+            
+            initializeAudio();
+
+            // 更新畫面
+            currentTopic.textContent = topic;
+            setupScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            bombIcon.classList.add('pulse');
+
+            // 啟動節拍器
+            Tone.Transport.start();
+
+            // 設定隨機爆炸時間
+            const randomTime = (Math.random() * (max - min) + min) * 1000;
+            console.log(`炸彈將在 ${randomTime / 1000} 秒後爆炸`);
+            
+            if (bombTimer) clearTimeout(bombTimer);
+            bombTimer = setTimeout(explode, randomTime);
+        }
+        
+        // 重設遊戲
+        function resetGame() {
+            Tone.Transport.stop();
+            Tone.Transport.cancel();
+
+            explosionScreen.classList.add('hidden');
+            setupScreen.classList.remove('hidden');
+            gameContainer.classList.remove('shake');
+            boomText.classList.remove('shake');
+            
+            if (bombTimer) {
+                clearTimeout(bombTimer);
+                bombTimer = null;
+            }
+        }
+
+        // 事件監聽
+        startButton.addEventListener('click', startGame);
+        playAgainButton.addEventListener('click', resetGame);
+        
+        // 確保數字輸入框的值是有效的
+        minSecondsInput.addEventListener('change', () => {
+            if (parseInt(minSecondsInput.value) > parseInt(maxSecondsInput.value)) {
+                maxSecondsInput.value = minSecondsInput.value;
+            }
+        });
+        maxSecondsInput.addEventListener('change', () => {
+            if (parseInt(maxSecondsInput.value) < parseInt(minSecondsInput.value)) {
+                minSecondsInput.value = maxSecondsInput.value;
+            }
+        });
+
+    </script>
+</body>
+</html>
